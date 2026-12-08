@@ -7,6 +7,14 @@ const encodePath = (path: string) =>
     .map((part) => encodeURIComponent(part))
     .join("/");
 
+const sanitizeFileName = (fileName: string) =>
+  fileName
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+
 export const resolveImageUrl = (imageUrl?: string | null): string => {
   if (!imageUrl) return "";
 
@@ -113,9 +121,10 @@ export const uploadImageToSupabase = async (
 ): Promise<string | null> => {
   try {
     // Generar un nombre único si no se proporciona
-    const uniqueName =
-      fileName ||
-      `${Date.now()}-${Math.random().toString(36).substr(2, 9)}-${file.name}`;
+    const sourceName = sanitizeFileName(fileName || file.name) || "image";
+    const uniqueName = fileName
+      ? sourceName
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 11)}-${sourceName}`;
     const filePath = `${folder}/${uniqueName}`;
 
     // Subir archivo a Supabase Storage
