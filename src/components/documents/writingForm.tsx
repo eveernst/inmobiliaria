@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 import { setSuccessMessage } from "@/lib/successMessage";
 import { useEffect, useState } from "react";
 import { UnsavedChangesProps, useUnsavedChanges } from "./useUnsavedChanges";
-import { NON_NEGATIVE, nonNegativeInputProps } from "@/lib/numberInput";
+import { NON_NEGATIVE, nonNegativeInputProps, yearInputProps, yearRules } from "@/lib/numberInput";
 
 interface WritingFormProps extends UnsavedChangesProps {
   propertyId: number;
@@ -359,7 +359,7 @@ const WritingForm = ({ propertyId, documentId, isReadOnly = false, onDirtyChange
             </div>
             <div>
               <label htmlFor="year" className="block text-gray-300 mb-1">Año</label>
-              <input id="year" type="number" className="doc-input" {...nonNegativeInputProps} {...register("year", { required: "Campo obligatorio", valueAsNumber: true, min: NON_NEGATIVE })} />
+              <input id="year" type="number" className="doc-input" {...yearInputProps} {...register("year", yearRules)} />
               {errors.year && <p className="text-red-400 text-sm mt-1">{errors.year.message}</p>}
             </div>
             <div>

@@ -5,7 +5,7 @@ import { useForm, SubmitHandler, FieldErrors, Path } from "react-hook-form";
 import { deleteImageByPublicUrl, resolveImageUrl, uploadImageToSupabase } from "@/lib/imageUpload";
 import ImageViewModal from "@/components/ui/ImageViewModal";
 import { alertMissingFields, extractApiErrorMessage } from "@/lib/formFeedback";
-import { toCalendarDate } from "@/lib/calendarDate";
+import { toCalendarDate, todayCalendarDate, notPastDateRule } from "@/lib/calendarDate";
 import { isValidPhoneNumber, normalizePhoneNumber, PHONE_VALIDATION_MESSAGE } from "@/lib/phone";
 import { InsurancePayload } from "@/lib/types";
 import { useRouter } from "next/navigation";
@@ -73,6 +73,8 @@ const buildInsurancePayload = (data: FormData): InsurancePayload => ({
 
 const InsuranceForm = ({ propertyId, documentId, isReadOnly = false, onDirtyChange, saveRef }: InsuranceFormProps) => {
   const router = useRouter();
+  // On create, the insurance/annual-form dates can't be in the past; on edit, old records stay editable.
+  const isCreate = !documentId;
   const { register, handleSubmit, setValue, getValues, reset, formState: { errors, isDirty } } = useForm<FormData>();
   const [loading, setLoading] = useState(false);
   const [imagePreviews, setImagePreviews] = useState<Record<string, string>>({});
@@ -360,7 +362,11 @@ const InsuranceForm = ({ propertyId, documentId, isReadOnly = false, onDirtyChan
               type="date"
               className="doc-input"
               readOnly={isReadOnly}
-              {...register("insuranceDate", { required: "Este campo es obligatorio" })}
+              min={isCreate ? todayCalendarDate() : undefined}
+              {...register("insuranceDate", {
+                required: "Este campo es obligatorio",
+                validate: notPastDateRule(isCreate),
+              })}
             />
             {errors.insuranceDate && <p className="form-error">{errors.insuranceDate.message}</p>}
           </div>
@@ -381,7 +387,11 @@ const InsuranceForm = ({ propertyId, documentId, isReadOnly = false, onDirtyChan
               type="date"
               className="doc-input"
               readOnly={isReadOnly}
-              {...register("AnualFormDate", { required: "Este campo es obligatorio" })}
+              min={isCreate ? todayCalendarDate() : undefined}
+              {...register("AnualFormDate", {
+                required: "Este campo es obligatorio",
+                validate: notPastDateRule(isCreate),
+              })}
             />
             {errors.AnualFormDate && <p className="form-error">{errors.AnualFormDate.message}</p>}
           </div>

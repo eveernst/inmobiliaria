@@ -6,7 +6,7 @@ import { saveRented, updateRented, getRentedById } from "@/api/rentedApi";
 import { deleteImageByPublicUrl, resolveImageUrl, uploadImageToSupabase } from "@/lib/imageUpload";
 import ImageViewModal from "@/components/ui/ImageViewModal";
 import { alertMissingFields, extractApiErrorMessage } from "@/lib/formFeedback";
-import { toCalendarDate } from "@/lib/calendarDate";
+import { toCalendarDate, todayCalendarDate, notPastDateRule } from "@/lib/calendarDate";
 import { RentedPayload } from "@/lib/types";
 import { PROVINCES } from "@/lib/provinces";
 import { useRouter } from "next/navigation";
@@ -77,6 +77,8 @@ const buildRentedPayload = (data: FormData): RentedPayload => {
 
 const RentedForm = ({ propertyId, documentId, isReadOnly = false, onDirtyChange, saveRef }: RentedFormProps) => {
   const router = useRouter();
+  // On create, the contract end date can't be in the past; on edit, old records stay editable.
+  const isCreate = !documentId;
   const { register, handleSubmit, setValue, getValues, reset, formState: { errors, isDirty } } = useForm<FormData>();
   const [loading, setLoading] = useState(false);
   const [imagePreviews, setImagePreviews] = useState<Record<string, string>>({});
@@ -368,7 +370,11 @@ const RentedForm = ({ propertyId, documentId, isReadOnly = false, onDirtyChange,
                   id="contratEndDate"
                   type="date"
                   className="doc-input"
-                  {...register("contratEndDate", { required: "Este campo es obligatorio" })}
+                  min={isCreate ? todayCalendarDate() : undefined}
+                  {...register("contratEndDate", {
+                    required: "Este campo es obligatorio",
+                    validate: notPastDateRule(isCreate),
+                  })}
                 />
                 {errors.contratEndDate && (
                   <p className="form-error">{(errors.contratEndDate as FieldError).message}</p>
