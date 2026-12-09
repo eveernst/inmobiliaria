@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getNotifications, NoticeRecord } from "@/api/notificationApi";
+import { getNotifications, runDueDateCheck, NoticeRecord } from "@/api/notificationApi";
+import { UserData, canManageUsers } from "@/lib/types";
 
 // Notice types created by the system (registration success and daily expiry check).
 const NOTICE_TYPE_LABELS: Record<string, string> = {
@@ -21,6 +22,15 @@ export default function NoticesPage() {
   const [notices, setNotices] = useState<NoticeRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [isSuperuser, setIsSuperuser] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [checkMessage, setCheckMessage] = useState("");
+
+  const loadNotices = useCallback(async () => {
+    const data = await getNotifications();
+    // Newest first.
+    setNotices([...data].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
+  }, []);
 
   useEffect(() => {
     if (!localStorage.getItem("token") || !localStorage.getItem("user")) {
@@ -28,14 +38,34 @@ export default function NoticesPage() {
       return;
     }
 
-    getNotifications()
-      .then((data) => {
-        // Newest first.
-        setNotices([...data].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
-      })
+    try {
+      const saved = localStorage.getItem("user");
+      const user: UserData | null = saved ? JSON.parse(saved) : null;
+      setIsSuperuser(canManageUsers(user?.role));
+    } catch {
+      setIsSuperuser(false);
+    }
+
+    loadNotices()
       .catch(() => setError("No se pudieron cargar los avisos."))
       .finally(() => setLoading(false));
-  }, [router]);
+  }, [router, loadNotices]);
+
+  // Superuser-only: re-runs the backend due-date scan and refreshes the list.
+  const handleRunCheck = async () => {
+    setChecking(true);
+    setError("");
+    setCheckMessage("");
+    try {
+      await runDueDateCheck();
+      await loadNotices();
+      setCheckMessage("Chequeo de vencimientos ejecutado.");
+    } catch {
+      setError("No se pudo ejecutar el chequeo de vencimientos.");
+    } finally {
+      setChecking(false);
+    }
+  };
 
   return (
     <main className="min-h-screen bg-slate-950 py-6 text-slate-100 md:py-8">
@@ -45,12 +75,30 @@ export default function NoticesPage() {
             ← Volver
           </button>
         </div>
-        <div className="mb-6">
-          <h1 className="text-3xl font-bold md:text-4xl">Avisos</h1>
-          <p className="mt-2 text-slate-400">
-            Avisos generados por el sistema: altas registradas y vencimientos de seguros, formularios anuales y contratos de alquiler.
-          </p>
+        <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-3xl font-bold md:text-4xl">Avisos</h1>
+            <p className="mt-2 text-slate-400">
+              Avisos generados por el sistema: altas registradas y vencimientos de seguros, formularios anuales y contratos de alquiler.
+            </p>
+          </div>
+          {isSuperuser && (
+            <button
+              type="button"
+              onClick={handleRunCheck}
+              disabled={checking}
+              className="action-button-primary"
+            >
+              {checking ? "Revisando..." : "Revisar vencimientos"}
+            </button>
+          )}
         </div>
+
+        {checkMessage && (
+          <p className="mb-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-300" role="status">
+            {checkMessage}
+          </p>
+        )}
 
         {loading && <p className="py-16 text-center text-slate-400">Cargando avisos...</p>}
         {!loading && error && <p className="form-error" role="alert">{error}</p>}
